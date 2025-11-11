@@ -1,44 +1,53 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Phone, Mail, MapPin } from "lucide-react";
+import { Phone } from "lucide-react";
+import { z } from "zod";
+
+const contactSchema = z.object({
+  name: z.string().trim().min(1, "Ім'я обов'язкове").max(100, "Ім'я не може перевищувати 100 символів"),
+  phone: z.string().trim().min(1, "Телефон обов'язковий").max(20, "Телефон не може перевищувати 20 символів"),
+});
 
 export const ContactForm = () => {
+  const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
-    email: "",
-    package: "",
-    message: "",
   });
+  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Here you would typically send the form data to your backend
-    console.log("Form submitted:", formData);
-    
-    toast.success("Дякуємо за звернення!", {
-      description: "Ми зв'яжемося з вами найближчим часом.",
-    });
+    try {
+      const validated = contactSchema.parse(formData);
+      setErrors({});
+      
+      toast.success("Дякуємо за звернення!", {
+        description: "Ми зв'яжемося з вами найближчим часом.",
+      });
 
-    // Reset form
-    setFormData({
-      name: "",
-      phone: "",
-      email: "",
-      package: "",
-      message: "",
-    });
+      setFormData({ name: "", phone: "" });
+      setOpen(false);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const fieldErrors: { name?: string; phone?: string } = {};
+        error.errors.forEach((err) => {
+          if (err.path[0]) {
+            fieldErrors[err.path[0] as keyof typeof fieldErrors] = err.message;
+          }
+        });
+        setErrors(fieldErrors);
+      }
+    }
   };
 
-  const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const handleCall = () => {
+    window.location.href = "tel:+380";
   };
 
   return (
@@ -49,81 +58,52 @@ export const ContactForm = () => {
             Замовити консультацію
           </h2>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Заповніть форму, і наш менеджер зв'яжеться з вами протягом години
+            Зв'яжіться з нами зручним способом
           </p>
         </div>
 
-        <div className="max-w-5xl mx-auto grid gap-8 md:grid-cols-3">
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <CardTitle>Форма зворотного зв'язку</CardTitle>
-              <CardDescription>
-                Оберіть пакет та залиште свої контакти
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Ім'я *</Label>
-                    <Input
-                      id="name"
-                      placeholder="Ваше ім'я"
-                      value={formData.name}
-                      onChange={(e) => handleChange("name", e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Телефон *</Label>
-                    <Input
-                      id="phone"
-                      type="tel"
-                      placeholder="+380 XX XXX XX XX"
-                      value={formData.phone}
-                      onChange={(e) => handleChange("phone", e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-
+        <div className="max-w-md mx-auto flex flex-col sm:flex-row gap-4 justify-center">
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button size="lg" className="text-lg px-8">
+                Надіслати заявку
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Замовити консультацію</DialogTitle>
+                <DialogDescription>
+                  Заповніть форму, і наш менеджер зв'яжеться з вами протягом години
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email *</Label>
+                  <Label htmlFor="name">Ім'я *</Label>
                   <Input
-                    id="email"
-                    type="email"
-                    placeholder="your@email.com"
-                    value={formData.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                    required
+                    id="name"
+                    placeholder="Ваше ім'я"
+                    value={formData.name}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                    className={errors.name ? "border-destructive" : ""}
                   />
+                  {errors.name && (
+                    <p className="text-sm text-destructive">{errors.name}</p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="package">Оберіть пакет *</Label>
-                  <Select value={formData.package} onValueChange={(value) => handleChange("package", value)} required>
-                    <SelectTrigger id="package">
-                      <SelectValue placeholder="Виберіть пакет послуг" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="economy">⭐ ЕКОНОМ - 8 000 грн</SelectItem>
-                      <SelectItem value="priority">⭐⭐ ПРІОРИТЕТ - 9 000 грн</SelectItem>
-                      <SelectItem value="maximum">⭐⭐⭐ МАКСИМУМ - 12 000 грн</SelectItem>
-                      <SelectItem value="consultation">Консультація</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="message">Повідомлення</Label>
-                  <Textarea
-                    id="message"
-                    placeholder="Розкажіть про ваш об'єкт та побажання..."
-                    value={formData.message}
-                    onChange={(e) => handleChange("message", e.target.value)}
-                    rows={4}
+                  <Label htmlFor="phone">Телефон *</Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    placeholder="+380 XX XXX XX XX"
+                    value={formData.phone}
+                    onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
+                    className={errors.phone ? "border-destructive" : ""}
                   />
+                  {errors.phone && (
+                    <p className="text-sm text-destructive">{errors.phone}</p>
+                  )}
                 </div>
 
                 <Button type="submit" size="lg" className="w-full">
@@ -134,58 +114,18 @@ export const ContactForm = () => {
                   Натискаючи кнопку, ви погоджуєтесь з умовами обробки персональних даних
                 </p>
               </form>
-            </CardContent>
-          </Card>
+            </DialogContent>
+          </Dialog>
 
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-xl">Контакти</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <Phone className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-sm">Телефон</p>
-                    <a href="tel:+380" className="text-sm text-muted-foreground hover:text-primary">
-                      +380 XX XXX XX XX
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <Mail className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-sm">Email</p>
-                    <a href="mailto:info@example.com" className="text-sm text-muted-foreground hover:text-primary">
-                      info@mhn.ua
-                    </a>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <MapPin className="h-5 w-5 text-primary mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-sm">Адреса</p>
-                    <p className="text-sm text-muted-foreground">
-                      Київ, Україна
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-primary text-primary-foreground">
-              <CardContent className="pt-6">
-                <p className="font-semibold mb-2">Графік роботи</p>
-                <p className="text-sm opacity-90">Пн-Пт: 9:00 - 18:00</p>
-                <p className="text-sm opacity-90">Сб-Нд: Вихідний</p>
-                <p className="text-xs mt-3 opacity-75">
-                  Термінові заявки приймаються цілодобово
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+          <Button 
+            size="lg" 
+            variant="outline" 
+            className="text-lg px-8"
+            onClick={handleCall}
+          >
+            <Phone className="mr-2 h-5 w-5" />
+            Подзвонити
+          </Button>
         </div>
       </div>
     </section>
